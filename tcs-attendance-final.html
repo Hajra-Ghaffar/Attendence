@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="ur" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TCS Multan - Attendance Bot</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green-dark: #075E54;
+    --green-mid: #128C7E;
+    --green-light: #25D366;
+    --chat-bg: #E5DDD5;
+    --msg-out: #DCF8C6;
+    --msg-in: #FFFFFF;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: 'Poppins', sans-serif;
+    background: #111;
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .phone-frame {
+    width: 100%; max-width: 420px;
+    height: 92vh; max-height: 820px;
+    background: var(--chat-bg);
+    border-radius: 28px; overflow: hidden;
+    display: flex; flex-direction: column;
+    box-shadow: 0 32px 80px rgba(0,0,0,0.6);
+  }
+  .header {
+    background: var(--green-dark);
+    padding: 0 16px; height: 64px;
+    display: flex; align-items: center; gap: 12px; flex-shrink: 0;
+  }
+  .avatar {
+    width: 42px; height: 42px; border-radius: 50%;
+    background: var(--green-light);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: white; font-weight: 600; flex-shrink: 0;
+  }
+  .header-info h2 { color: white; font-size: 15px; font-weight: 600; }
+  .header-info .status { color: #a8d5b5; font-size: 12px; }
+  .date-badge { text-align: center; padding: 8px 0 4px; flex-shrink: 0; }
+  .date-badge span {
+    background: rgba(255,255,255,0.75); color: #555;
+    font-size: 11px; padding: 3px 12px; border-radius: 8px;
+  }
+  .messages {
+    flex: 1; overflow-y: auto;
+    padding: 8px 12px 12px;
+    display: flex; flex-direction: column; gap: 4px;
+    scroll-behavior: smooth;
+  }
+  .messages::-webkit-scrollbar { width: 4px; }
+  .messages::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.15); border-radius: 4px; }
+  .bubble-wrap { display: flex; flex-direction: column; }
+  .bubble-wrap.out { align-items: flex-end; }
+  .bubble-wrap.in { align-items: flex-start; }
+  .bubble {
+    max-width: 85%; padding: 8px 12px 6px;
+    border-radius: 12px; font-size: 13.5px;
+    line-height: 1.55; word-break: break-word;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+  }
+  .bubble.in { background: var(--msg-in); color: #111; border-top-left-radius: 3px; }
+  .bubble.out { background: var(--msg-out); color: #111; border-top-right-radius: 3px; }
+  .bubble .time { font-size: 10px; color: #888; text-align: right; margin-top: 3px; }
+  .bubble.out .time { color: #6a9f72; }
+  .typing .bubble { display: flex; align-items: center; gap: 4px; padding: 12px 16px; }
+  .dot { width: 7px; height: 7px; background: #aaa; border-radius: 50%; animation: bounce 1.2s infinite; }
+  .dot:nth-child(2) { animation-delay: 0.2s; }
+  .dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-5px)} }
+  .result-card {
+    background: #f0faf3; border-left: 3px solid var(--green-light);
+    border-radius: 8px; padding: 10px 12px; margin-top: 6px;
+    font-size: 13px; line-height: 1.8;
+  }
+  .result-card .rrow { display: flex; gap: 6px; margin-bottom: 2px; }
+  .result-card .rlabel { color: #555; font-size: 12px; min-width: 68px; flex-shrink: 0; }
+  .result-card .rval { color: #111; font-weight: 500; }
+  .result-card .rval.absent { color: #c0392b; }
+  .result-card .rval.leave { color: #e67e22; }
+  .result-card .rval.present { color: #27ae60; }
+  .quick-area {
+    padding: 6px 12px 8px;
+    display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0;
+  }
+  .qbtn {
+    font-family: 'Poppins', sans-serif; font-size: 11px;
+    padding: 5px 10px; border-radius: 16px;
+    border: 1.5px solid var(--green-mid);
+    background: rgba(255,255,255,0.85);
+    color: var(--green-dark); cursor: pointer; font-weight: 500;
+    white-space: nowrap; transition: background 0.15s;
+  }
+  .qbtn:hover { background: #d0f0da; }
+  .input-bar {
+    height: 62px; background: #F0F0F0;
+    display: flex; align-items: center;
+    padding: 0 10px; gap: 8px; flex-shrink: 0;
+    border-top: 0.5px solid rgba(0,0,0,0.08);
+  }
+  #msgInput {
+    flex: 1; height: 40px; border-radius: 20px;
+    border: none; padding: 0 16px; font-size: 14px;
+    font-family: 'Poppins', sans-serif;
+    background: white; outline: none; color: #111;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  #msgInput::placeholder { color: #aaa; }
+  .send-btn {
+    width: 40px; height: 40px; border-radius: 50%;
+    border: none; background: var(--green-dark);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    transition: 0.15s; flex-shrink: 0;
+  }
+  .send-btn:hover { background: var(--green-mid); }
+  .send-btn:active { transform: scale(0.92); }
+  .send-btn svg { width: 18px; height: 18px; fill: white; margin-left: 2px; }
+  .toast {
+    position: absolute; top: 72px; left: 50%; transform: translateX(-50%);
+    background: #c0392b; color: white; font-size: 12px;
+    padding: 8px 18px; border-radius: 20px; display: none; z-index: 99;
+    white-space: nowrap; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  }
+  @media (max-width: 460px) {
+    body { padding: 0; background: var(--chat-bg); }
+    .phone-frame { border-radius: 0; height: 100vh; max-height: 100vh; box-shadow: none; }
+  }
+</style>
+</head>
+<body>
+<div class="phone-frame">
+  <div class="toast" id="toast"></div>
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="avatar">🏫</div>
+    <div class="header-info">
+      <h2>TCS Attendance Bot</h2>
+      <p class="status" id="statusText">Online ✓</p>
+    </div>
+  </div>
+
+  <!-- DATE -->
+  <div class="date-badge"><span id="todayDate"></span></div>
+
+  <!-- MESSAGES -->
+  <div class="messages" id="messages">
+    <div class="bubble-wrap in">
+      <div class="bubble in">
+        Assalam o Alaikum! 👋<br><br>
+        Main <b>TCS Multan Attendance Bot</b> hoon!<br><br>
+        Attendance is tarah likhein:<br>
+        📌 <b>Grade 1 ali, sara absent hain</b><br>
+        📌 <b>Grade 2 amna leave par hai</b><br>
+        📌 <b>Grade 3 sab present hain</b><br><br>
+        <b>Available Classes:</b><br>
+        Grade 1, 2, 3, 4, 5, 6, 7, 8, 9, 10<br>
+        Foundation Blue, Reception Green, Prep Yellow, Grade Pre 9
+        <div class="time">9:00 AM</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK REPLIES -->
+  <div class="quick-area">
+    <button class="qbtn" onclick="quickSend('Grade 1 sab present hain')">✅ Sab present</button>
+    <button class="qbtn" onclick="quickSend('Grade 2 ali absent hai')">❌ Absent</button>
+    <button class="qbtn" onclick="quickSend('Grade 3 sara leave par hai')">🟡 Leave</button>
+    <button class="qbtn" onclick="showClasses()">📚 Classes</button>
+  </div>
+
+  <!-- INPUT -->
+  <div class="input-bar">
+    <input type="text" id="msgInput" placeholder="Attendance likhein..." autocomplete="off"
+      onkeydown="if(event.key==='Enter') sendMsg()" />
+    <button class="send-btn" onclick="sendMsg()">
+      <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+    </button>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   CONFIG - SIRF YAHAN CHANGES KAREIN
+   ============================================================ */
+const GROQ_API_KEY      = 'YOUR_GROQ_API_KEY_HERE';
+const DIGIS_API_TOKEN   = 'cGVqUy84UHJOVEpkNHFmeWZ3NS9VZz09OjpjMTVmMTlkNjBkZWZlMjEz';
+const DIGIS_BASE_URL    = 'https://tcsmultan.digis.pk';
+
+/* ============================================================
+   SCHOOL CLASSES MAP - class name => {class_id, section_id}
+   NOTE: section_id will be fetched automatically from API
+   ============================================================ */
+const CLASS_MAP = {
+  'grade 1':         { class_id: '198' },
+  'grade 2':         { class_id: '202' },
+  'grade 3':         { class_id: '203' },
+  'grade 4':         { class_id: '204' },
+  'grade 5':         { class_id: '205' },
+  'grade 6':         { class_id: '206' },
+  'grade 7':         { class_id: '207' },
+  'grade 8':         { class_id: '199' },
+  'grade 9':         { class_id: '209' },
+  'grade pre 9':     { class_id: '208' },
+  'grade 10':        { class_id: '210' },
+  'foundation blue': { class_id: '201' },
+  'reception green': { class_id: '200' },
+  'prep yellow':     { class_id: '211' },
+};
+
+/* ============================================================
+   AI SYSTEM PROMPT
+   ============================================================ */
+const TODAY = new Date().toISOString().split('T')[0];
+
+const SYSTEM_PROMPT = `You are TCS Multan school attendance assistant. Parse teacher's message and return ONLY valid JSON.
+
+Output format:
+{"class_level":"Grade 1","date":"${TODAY}","absent_names":["Ali","Sara"],"leave_names":["Amna"],"all_present":false}
+
+Rules:
+- Return ONLY valid JSON. No markdown. No backticks. No explanation.
+- Detect Urdu/Roman Urdu/English automatically
+- absent keywords: absent, absent hai, absent hain, nahi aya, ghair hazir, a nahi
+- leave keywords: leave, leave par, chutti, medical, sick, bimar
+- If "sab present" or "all present": return absent_names:[], leave_names:[], all_present:true
+- Capitalize first letter of every name
+- class_level must match one of: Grade 1, Grade 2, Grade 3, Grade 4, Grade 5, Grade 6, Grade 7, Grade 8, Grade 9, Grade Pre 9, Grade 10, Foundation Blue, Reception Green, Prep Yellow
+- Today's date: ${TODAY}
+- If class not found set class_level: "unknown"`;
+
+/* ============================================================
+   HELPER FUNCTIONS
+   ============================================================ */
+function getTime() {
+  return new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+}
+
+function getTodayLabel() {
+  return new Date().toLocaleDateString('en-PK', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+  });
+}
+
+document.getElementById('todayDate').textContent = getTodayLabel();
+
+function scrollDown() {
+  const m = document.getElementById('messages');
+  setTimeout(() => m.scrollTop = m.scrollHeight, 60);
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3500);
+}
+
+function addUserMsg(text) {
+  const wrap = document.createElement('div');
+  wrap.className = 'bubble-wrap out';
+  wrap.innerHTML = `<div class="bubble out">${text}<div class="time">${getTime()} ✓✓</div></div>`;
+  document.getElementById('messages').appendChild(wrap);
+  scrollDown();
+}
+
+function addTyping() {
+  const wrap = document.createElement('div');
+  wrap.className = 'bubble-wrap in typing';
+  wrap.id = 'typing';
+  wrap.innerHTML = `<div class="bubble in"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>`;
+  document.getElementById('messages').appendChild(wrap);
+  scrollDown();
+}
+
+function removeTyping() {
+  const t = document.getElementById('typing');
+  if (t) t.remove();
+}
+
+function addBotMsg(html) {
+  const wrap = document.createElement('div');
+  wrap.className = 'bubble-wrap in';
+  wrap.innerHTML = `<div class="bubble in">${html}<div class="time">${getTime()}</div></div>`;
+  document.getElementById('messages').appendChild(wrap);
+  scrollDown();
+}
+
+function setStatus(text) {
+  document.getElementById('statusText').textContent = text;
+}
+
+function quickSend(text) {
+  document.getElementById('msgInput').value = text;
+  sendMsg();
+}
+
+function showClasses() {
+  const list = Object.keys(CLASS_MAP).map(c =>
+    `• ${c.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')}`
+  ).join('<br>');
+  addBotMsg(`<b>📚 Available Classes:</b><br><br>${list}`);
+}
+
+/* ============================================================
+   STEP 1: GET SECTION ID FROM DIGIS
+   ============================================================ */
+async function getSectionId(class_id) {
+  try {
+    const res = await fetch(
+      `${DIGIS_BASE_URL}/sections/getByClass?class_id=${class_id}`,
+      {
+        headers: { 'Authorization': DIGIS_API_TOKEN }
+      }
+    );
+    const data = await res.json();
+    if (data && data.length > 0) {
+      return data[0].section_id;
+    }
+    return null;
+  } catch(e) {
+    console.error('getSectionId error:', e);
+    return null;
+  }
+}
+
+/* ============================================================
+   STEP 2: GET ALL STUDENTS IN A CLASS
+   ============================================================ */
+async function getStudents(class_id, section_id) {
+  try {
+    const formData = new FormData();
+    formData.append('class_id', class_id);
+    formData.append('section_id', section_id);
+    formData.append('date', TODAY);
+
+    const res = await fetch(
+      `${DIGIS_BASE_URL}/CustomAttendance/searchbyform`,
+      {
+        method: 'POST',
+        headers: { 'Authorization': DIGIS_API_TOKEN },
+        body: formData
+      }
+    );
+    const html = await res.text();
+
+    // Parse student IDs from HTML response
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, 'text/html');
+
+    const students = [];
+
+    // Try to find student checkboxes/inputs
+    const inputs = doc.querySelectorAll('input[name="attendance[]"]');
+    const nameEls = doc.querySelectorAll('.student-name, td.name, .sname');
+
+    inputs.forEach((input, i) => {
+      const id = input.value;
+      let name = '';
+      if (nameEls[i]) {
+        name = nameEls[i].textContent.trim();
+      }
+      students.push({ id, name });
+    });
+
+    return students;
+  } catch(e) {
+    console.error('getStudents error:', e);
+    return [];
+  }
+}
+
+/* ============================================================
+   STEP 3: MARK ATTENDANCE ON DIGIS
+   ============================================================ */
+async function markAttendanceOnDigis(parsed, allStudentIds, absentIds, leaveIds) {
+  try {
+    const formData = new URLSearchParams();
+    formData.append('date', parsed.date || TODAY);
+    formData.append('alert', '');
+
+    // Add all students
+    allStudentIds.forEach(id => {
+      formData.append('attendance[]', id);
+    });
+
+    // Mark present students (not absent, not leave)
+    allStudentIds.forEach(id => {
+      if (!absentIds.includes(id) && !leaveIds.includes(id)) {
+        formData.append(`attendanceMark[${id}]`, '1');
+      }
+    });
+
+    // Leave students get mark 2
+    leaveIds.forEach(id => {
+      formData.append(`attendanceMark[${id}]`, '2');
+    });
+
+    const res = await fetch(
+      `${DIGIS_BASE_URL}/CustomAttendance/bulkAttendance`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': DIGIS_API_TOKEN,
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: formData.toString()
+      }
+    );
+
+    const result = await res.json();
+    return result;
+  } catch(e) {
+    console.error('markAttendance error:', e);
+    return { code: 500, message: 'Network error' };
+  }
+}
+
+/* ============================================================
+   STEP 4: MATCH NAMES TO IDs (fuzzy)
+   ============================================================ */
+function matchNameToId(name, students) {
+  const nameLower = name.toLowerCase().trim();
+
+  // Exact match
+  let found = students.find(s =>
+    s.name.toLowerCase().trim() === nameLower
+  );
+  if (found) return found.id;
+
+  // Partial match
+  found = students.find(s =>
+    s.name.toLowerCase().includes(nameLower) ||
+    nameLower.includes(s.name.toLowerCase().split(' ')[0])
+  );
+  if (found) return found.id;
+
+  return null;
+}
+
+/* ============================================================
+   MAIN SEND FUNCTION
+   ============================================================ */
+async function sendMsg() {
+  const input = document.getElementById('msgInput');
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = '';
+
+  if (GROQ_API_KEY === 'YOUR_GROQ_API_KEY_HERE') {
+    showToast('Pehle Groq API key lagaein!');
+    addBotMsg('⚠️ GROQ_API_KEY abhi nahi lagi. File mein paste karein!');
+    return;
+  }
+
+  addUserMsg(text);
+  addTyping();
+  setStatus('Likh raha hai...');
+
+  try {
+    // --- STEP A: Parse with AI ---
+    const groqRes = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${GROQ_API_KEY}`
+      },
+      body: JSON.stringify({
+        model: 'llama3-8b-8192',
+        temperature: 0,
+        max_tokens: 400,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT },
+          { role: 'user', content: text }
+        ]
+      })
+    });
+
+    const groqData = await groqRes.json();
+    removeTyping();
+    setStatus('Online ✓');
+
+    if (groqData.error) {
+      addBotMsg('⚠️ Groq API error. Key check karein.');
+      return;
+    }
+
+    const raw = groqData.choices?.[0]?.message?.content || '';
+    let parsed;
+    try {
+      parsed = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    } catch(e) {
+      addBotMsg('Samajh nahi aaya 😕<br>Jaise likhein:<br><b>Grade 1 ali absent hai</b>');
+      return;
+    }
+
+    if (!parsed.class_level || parsed.class_level === 'unknown') {
+      addBotMsg('Class level nahi mila 🤔<br>Jaise likhein:<br><b>Grade 2 sara absent hai</b><br><br>Ya <b>Classes</b> button dabayein!');
+      return;
+    }
+
+    // --- STEP B: Get class info ---
+    const classKey = parsed.class_level.toLowerCase();
+    const classInfo = CLASS_MAP[classKey];
+
+    if (!classInfo) {
+      addBotMsg(`Class "<b>${parsed.class_level}</b>" nahi mili 🤔<br>Sahi naam likhein ya Classes button dabayein!`);
+      return;
+    }
+
+    addTyping();
+    setStatus('DIGIS se data le raha hai...');
+
+    // --- STEP C: Get section ID ---
+    const section_id = await getSectionId(classInfo.class_id);
+    if (!section_id) {
+      removeTyping();
+      addBotMsg('❌ Section ID nahi mila. DIGIS check karein.');
+      return;
+    }
+
+    // --- STEP D: Get all students ---
+    const students = await getStudents(classInfo.class_id, section_id);
+
+    removeTyping();
+
+    // --- STEP E: Build attendance ---
+    const allIds = students.map(s => s.id);
+
+    let absentIds = [];
+    let leaveIds = [];
+    let notFoundNames = [];
+
+    if (!parsed.all_present) {
+      // Match absent names to IDs
+      (parsed.absent_names || []).forEach(name => {
+        const id = matchNameToId(name, students);
+        if (id) absentIds.push(id);
+        else notFoundNames.push(name + ' (absent)');
+      });
+
+      // Match leave names to IDs
+      (parsed.leave_names || []).forEach(name => {
+        const id = matchNameToId(name, students);
+        if (id) leaveIds.push(id);
+        else notFoundNames.push(name + ' (leave)');
+      });
+    }
+
+    // --- STEP F: If no students found, use direct submission ---
+    let result;
+    if (allIds.length === 0) {
+      // Direct submission without student list
+      const directForm = new URLSearchParams();
+      directForm.append('date', TODAY);
+      directForm.append('alert', '');
+
+      const res = await fetch(`${DIGIS_BASE_URL}/CustomAttendance/bulkAttendance`, {
+        method: 'POST',
+        headers: {
+          'Authorization': DIGIS_API_TOKEN,
+          'Content-Type': 'application/x-www-form-urlencoded'
+        },
+        body: directForm.toString()
+      });
+      result = await res.json();
+    } else {
+      result = await markAttendanceOnDigis(parsed, allIds, absentIds, leaveIds);
+    }
+
+    // --- STEP G: Show result ---
+    const absentNames = parsed.absent_names || [];
+    const leaveNames = parsed.leave_names || [];
+    const presentCount = allIds.length - absentIds.length - leaveIds.length;
+
+    let html = '';
+
+    if (result.code === 200) {
+      html = `Attendance mark ho gayi! ✅<div class="result-card">`;
+      html += `<div class="rrow"><span class="rlabel">📚 Class</span><span class="rval">${parsed.class_level}</span></div>`;
+      html += `<div class="rrow"><span class="rlabel">📅 Date</span><span class="rval">${parsed.date || TODAY}</span></div>`;
+
+      if (parsed.all_present) {
+        html += `<div class="rrow"><span class="rlabel">✅ Status</span><span class="rval present">Sab Hazir Hain!</span></div>`;
+      } else {
+        if (absentNames.length > 0)
+          html += `<div class="rrow"><span class="rlabel">❌ Absent</span><span class="rval absent">${absentNames.join(', ')}</span></div>`;
+        if (leaveNames.length > 0)
+          html += `<div class="rrow"><span class="rlabel">🟡 Leave</span><span class="rval leave">${leaveNames.join(', ')}</span></div>`;
+        if (allIds.length > 0)
+          html += `<div class="rrow"><span class="rlabel">✅ Present</span><span class="rval present">${presentCount} students</span></div>`;
+        if (allIds.length === 0)
+          html += `<div class="rrow"><span class="rlabel">✅ Baaki</span><span class="rval present">Present marked</span></div>`;
+      }
+
+      if (notFoundNames.length > 0)
+        html += `<div class="rrow"><span class="rlabel">⚠️ Na Mila</span><span class="rval" style="color:#e67e22">${notFoundNames.join(', ')}</span></div>`;
+
+      html += `</div>`;
+    } else {
+      html = `❌ Kuch masla aaya:<br><b>${result.message || 'Unknown error'}</b><br><br>Dobara try karein!`;
+    }
+
+    addBotMsg(html);
+    setStatus('Online ✓');
+
+  } catch(err) {
+    removeTyping();
+    setStatus('Online ✓');
+    console.error(err);
+    addBotMsg('Internet connection check karein aur dobara try karein. 🔄');
+  }
+}
+</script>
+</body>
+</html>
