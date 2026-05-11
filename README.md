@@ -53,7 +53,8 @@ python main.py
 - AI-based student recognition
 
 ## Author
-Your Name
+Hajra Ghaffar
+Faiz Jillani
 
 ## License
 MIT
