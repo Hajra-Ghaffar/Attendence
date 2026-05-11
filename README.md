@@ -54,7 +54,7 @@ python main.py
 
 ## Author
 Hajra Ghaffar
-Faiz Jillani
+,Faiz Jillani
 
 ## License
 MIT
